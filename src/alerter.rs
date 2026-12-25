@@ -5,6 +5,13 @@ use crate::response::AlerterResponse;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+/// Bundle ID of the bundled alerter binary itself.
+///
+/// alerter's `--list` only sees notifications filed under this ID. To be able to list a
+/// notification, send it with `.sender(OWN_BUNDLE_ID)`, and remove it with
+/// [`Alerter::remove_as`] and the same ID.
+pub const OWN_BUNDLE_ID: &str = "fr.vjeantet.alerter";
+
 pub struct Alerter {
     message: String,
     title: Option<String>,
@@ -265,6 +272,32 @@ impl Alerter {
         Ok(())
     }
 
+    /// Removes the notifications in `group_id` that were sent with
+    /// [`sender(sender)`](Self::sender).
+    ///
+    /// [`remove`](Self::remove) only reaches those sent with the default sender,
+    /// `com.apple.Terminal`.
+    pub fn remove_as(group_id: &str, sender: &str) -> Result<(), AlerterError> {
+        Self::remove_as_with_binary(group_id, sender, None)
+    }
+
+    /// Same as [`remove_as`](Self::remove_as), but runs the alerter executable at `binary`
+    /// if given.
+    pub fn remove_as_with_binary(
+        group_id: &str,
+        sender: &str,
+        binary: Option<&Path>,
+    ) -> Result<(), AlerterError> {
+        let binary = resolve_binary(binary)?;
+        run_alerter(&binary, &["--remove", group_id, "--sender", sender])?;
+        Ok(())
+    }
+
+    /// Lists the notifications in `group_id`, or in every group if it is `"ALL"`.
+    ///
+    /// Only notifications sent with `sender("fr.vjeantet.alerter")` ([`OWN_BUNDLE_ID`]) are
+    /// seen. alerter's `AlerterCommand.run()` handles `--list` before it installs the sender's
+    /// bundle ID, so it always reads the notifications filed under its own.
     pub fn list(group_id: &str) -> Result<String, AlerterError> {
         Self::list_with_binary(group_id, None)
     }
@@ -272,6 +305,26 @@ impl Alerter {
     pub fn list_with_binary(group_id: &str, binary: Option<&Path>) -> Result<String, AlerterError> {
         let binary = resolve_binary(binary)?;
         let output = run_alerter(&binary, &["--list", group_id])?;
+        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
+    }
+
+    /// Same as [`list`](Self::list), but also passes `--sender` to alerter.
+    ///
+    /// The bundled alerter accepts `--sender` with `--list` but ignores it: whatever `sender`
+    /// is, only notifications sent with `sender("fr.vjeantet.alerter")` ([`OWN_BUNDLE_ID`])
+    /// are seen. See [`list`](Self::list) for the reason.
+    pub fn list_as(group_id: &str, sender: &str) -> Result<String, AlerterError> {
+        Self::list_as_with_binary(group_id, sender, None)
+    }
+
+    /// Same as [`list_as`](Self::list_as), but runs the alerter executable at `binary` if given.
+    pub fn list_as_with_binary(
+        group_id: &str,
+        sender: &str,
+        binary: Option<&Path>,
+    ) -> Result<String, AlerterError> {
+        let binary = resolve_binary(binary)?;
+        let output = run_alerter(&binary, &["--list", group_id, "--sender", sender])?;
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     }
 }
