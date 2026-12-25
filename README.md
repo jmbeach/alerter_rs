@@ -161,6 +161,23 @@ let info = Alerter::list("updates")?;
 let all = Alerter::list("ALL")?;
 ```
 
+`list` only sees notifications sent with alerter's own bundle ID, exported as `OWN_BUNDLE_ID`
+(`fr.vjeantet.alerter`). alerter ignores `--sender` when listing, so this is also true of
+`list_as`, whatever sender you give it. `remove` only reaches notifications sent with the
+default sender; use `remove_as` for any other. To send, list and remove your own:
+
+```rust
+use alerter_rs::{Alerter, OWN_BUNDLE_ID};
+
+let handle = Alerter::new("Build running")
+    .group("updates")
+    .sender(OWN_BUNDLE_ID)
+    .send_async()?;
+
+let info = Alerter::list_as("updates", OWN_BUNDLE_ID)?;
+Alerter::remove_as("updates", OWN_BUNDLE_ID)?;
+```
+
 ## API Reference
 
 ### `Alerter`
@@ -186,8 +203,10 @@ let all = Alerter::list("ALL")?;
 | `ignore_dnd(bool)` | Send even if Do Not Disturb is on |
 | `send()` | Send the notification (blocking), returns `Result<AlerterResponse, AlerterError>` |
 | `send_async()` | Send the notification (non-blocking), returns `Result<NotificationHandle, AlerterError>` |
-| `remove(group_id)` | Remove notifications by group ID |
-| `list(group_id)` | List notifications by group ID (or `"ALL"`) |
+| `remove(group_id)` | Remove the default sender's notifications by group ID |
+| `remove_as(group_id, sender)` | Remove the given sender's notifications by group ID |
+| `list(group_id)` | List notifications sent as `OWN_BUNDLE_ID` by group ID (or `"ALL"`) |
+| `list_as(group_id, sender)` | Same as `list`, but passes `--sender`, which alerter currently ignores when listing |
 
 ### `NotificationHandle`
 
